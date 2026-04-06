@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dealership Evaluation System</title>
+    <style>
+        /* Trang trí giao diện (CSS) */
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background-color: #f0f2f5; 
+            margin: 0; 
+            padding: 0; 
+        }
+        .header { 
+            background-color: #1a237e; 
+            color: white; 
+            padding: 20px; 
+            text-align: center; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .container { 
+            max-width: 800px; 
+            margin: 40px auto; 
+            background: white; 
+            padding: 30px; 
+            border-radius: 10px; 
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05); 
+        }
+        .form-group { 
+            display: flex; 
+            gap: 15px; 
+            margin-bottom: 30px; 
+            align-items: center; 
+        }
+        select { 
+            flex: 1; 
+            padding: 12px; 
+            border: 1px solid #ccd0d5; 
+            border-radius: 6px; 
+            font-size: 16px; 
+            outline: none;
+        }
+        select:focus { border-color: #1a237e; }
+        
+        button { 
+            padding: 12px 24px; 
+            background-color: #28a745; 
+            color: white; 
+            border: none; 
+            border-radius: 6px; 
+            font-size: 16px; 
+            font-weight: bold;
+            cursor: pointer; 
+            transition: all 0.2s ease; 
+        }
+        button:hover { background-color: #218838; transform: translateY(-2px); }
+        button:active { transform: translateY(0); }
+
+        .results-grid { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); 
+            gap: 20px; 
+            margin-top: 15px; 
+        }
+        .card { 
+            background: #ffffff; 
+            padding: 20px; 
+            border-radius: 8px; 
+            border: 1px solid #e1e4e8;
+            border-top: 5px solid #1a237e;
+            text-align: center; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+        }
+        .card:hover { transform: scale(1.03); }
+        .card h3 { margin: 0 0 10px 0; font-size: 18px; color: #333; }
+        .card p { margin: 0; font-size: 24px; font-weight: bold; color: #d32f2f; }
+        
+        .message { text-align: center; color: #666; font-style: italic; padding: 20px; }
+        .error { color: #d32f2f; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Car Dealership Evaluation</h1>
+    </div>
+
+    <div class="container">
+        <h2 style="color: #333; margin-top: 0;">1. Select Car Model</h2>
+        <div class="form-group">
+            <select id="product-dropdown">
+                <option value="">-- Connecting to Database... --</option>
+            </select>
+            <button onclick="fetchDealers()">Get Pricing</button>
+        </div>
+
+        <h2 style="color: #333; border-top: 1px solid #eee; padding-top: 20px;">2. Dealer Pricing Results</h2>
+        <div id="results-area" class="results-grid">
+            <div class="message">Please select a car model and click "Get Pricing".</div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // LINK LOCAL ĐỂ EM TEST TRÊN MÁY TÍNH
+        // KHI NÀO NỘP BÀI THÌ NHỚ ĐỔI THÀNH LINK IBM NHÉ!
+        // ==========================================
+        const PRODUCT_API_URL = "http://127.0.0.1:5000/products"; 
+        const DEALER_API_URL = "http://127.0.0.1:3000/pricing";
+
+        // Tự động load danh sách xe khi mở web
+        window.onload = async () => {
+            try {
+                const res = await fetch(PRODUCT_API_URL);
+                const products = await res.json();
+                const dropdown = document.getElementById("product-dropdown");
+                
+                dropdown.innerHTML = '<option value="">-- Choose a Car --</option><option value="all">List All Cars</option>';
+                products.forEach(p => dropdown.innerHTML += `<option value="${p.id}">${p.name}</option>`);
+            } catch (error) {
+                document.getElementById("product-dropdown").innerHTML = '<option>⚠️ Error loading Database</option>';
+            }
+        };
+
+        // Hàm này chạy khi em bấm nút "Get Pricing"
+        async function fetchDealers() {
+            const id = document.getElementById("product-dropdown").value;
+            const resultsArea = document.getElementById("results-area");
+            
+            if (!id) {
+                resultsArea.innerHTML = '<div class="message error">Please select a car from the dropdown first!</div>';
+                return;
+            }
+            
+            // Hiển thị chữ đang tải để web có vẻ "bận rộn"
+            resultsArea.innerHTML = '<div class="message">Fetching data from dealers...</div>';
+            resultsArea.style.display = "block"; // Reset grid
+            
+            try {
+                const res = await fetch(`${DEALER_API_URL}?productId=${id}`);
+                const dealers = await res.json();
+                
+                if (dealers.length === 0) {
+                    resultsArea.innerHTML = '<div class="message error">No dealers found for this model.</div>';
+                    return;
+                }
+                
+                // Xóa chữ đang tải, chuyển sang dạng lưới (grid)
+                resultsArea.innerHTML = "";
+                resultsArea.style.display = "grid";
+                
+                // Vẽ các ô (card) giá tiền cực đẹp
+                dealers.forEach(d => {
+                    resultsArea.innerHTML += `
+                        <div class="card">
+                            <h3>${d.dealer}</h3>
+                            <p>${d.price}</p>
+                        </div>
+                    `;
+                });
+            } catch (error) {
+                resultsArea.innerHTML = '<div class="message error">⚠️ Connection Error. Please check API URLs.</div>';
+                resultsArea.style.display = "block";
+            }
+        }
+    </script>
+</body>
+</html>
